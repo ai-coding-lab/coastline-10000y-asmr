@@ -1,0 +1,885 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Coastline 10000y ASMR</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; background: #000; color: #fff; font-family: Inter, "Noto Sans JP", system-ui, sans-serif; }
+    body { display: grid; place-items: center; overflow: hidden; }
+    button { font: inherit; }
+    .app {
+      position: relative;
+      width: min(100vw, 56.25vh);
+      height: min(177.78vw, 100vh);
+      min-height: 640px;
+      overflow: hidden;
+      background: linear-gradient(180deg, #061017 0%, #01070a 56%, #000 100%);
+      isolation: isolate;
+    }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .scan {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+      background-size: 34px 34px;
+      mask-image: linear-gradient(180deg, transparent, #000 10%, #000 88%, transparent);
+      opacity: .65;
+      z-index: 2;
+    }
+    .hud {
+      position: absolute;
+      inset: 28px 24px auto 24px;
+      z-index: 5;
+      display: grid;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .kicker {
+      width: fit-content;
+      padding: 7px 10px;
+      border: 1px solid rgba(126, 241, 255, .42);
+      background: rgba(0, 20, 30, .68);
+      color: #7ef1ff;
+      font-size: 13px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      max-width: 96%;
+      font-size: clamp(31px, 5.7vh, 47px);
+      line-height: 1.06;
+      letter-spacing: 0;
+      word-break: keep-all;
+    }
+    h1 .nowrap { white-space: nowrap; }
+    .impact {
+      width: fit-content;
+      max-width: 88%;
+      padding: 8px 12px;
+      background: rgba(255, 255, 255, .9);
+      color: #00131d;
+      font-size: clamp(18px, 2.8vh, 25px);
+      font-weight: 900;
+      transform-origin: left center;
+      animation: stamp 1.8s ease-in-out infinite;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      max-width: 82%;
+      margin-top: 2px;
+      opacity: 1;
+      transition: opacity .25s ease;
+    }
+    .stats.compareHide { opacity: 0; }
+    .metric {
+      min-height: 70px;
+      padding: 10px 12px;
+      border-left: 2px solid #7ef1ff;
+      background: linear-gradient(90deg, rgba(0, 212, 255, .15), rgba(0, 0, 0, .18));
+    }
+    .label {
+      display: block;
+      margin-bottom: 5px;
+      color: #a8dce6;
+      font-size: 12px;
+    }
+    .value {
+      display: block;
+      color: #fff;
+      font-size: clamp(21px, 3vh, 28px);
+      font-weight: 900;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .legend {
+      position: absolute;
+      left: 24px;
+      right: 92px;
+      bottom: 116px;
+      z-index: 5;
+      display: grid;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .bar {
+      height: 10px;
+      border: 1px solid rgba(255,255,255,.22);
+      background: linear-gradient(90deg, #79fff1, #dffcff 46%, #ffd15c 74%, #ff5a46);
+    }
+    .caption {
+      font-size: 13px;
+      color: #d7fbff;
+      line-height: 1.45;
+    }
+    .cta {
+      position: absolute;
+      left: 24px;
+      right: 84px;
+      bottom: 56px;
+      z-index: 6;
+      padding: 12px 14px;
+      border: 1px solid rgba(126, 241, 255, .44);
+      background: rgba(0, 18, 24, .76);
+      color: #fff;
+      font-size: clamp(16px, 2.6vh, 22px);
+      font-weight: 900;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity .35s ease, transform .35s ease;
+      pointer-events: none;
+    }
+    .cta.show { opacity: 1; transform: translateY(0); }
+    .compare {
+      position: absolute;
+      left: 24px;
+      right: 84px;
+      top: 244px;
+      z-index: 6;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity .35s ease, transform .35s ease;
+      pointer-events: none;
+    }
+    .compare.show { opacity: 1; transform: translateY(0); }
+    .compareItem {
+      padding: 9px 10px;
+      border: 1px solid rgba(255,255,255,.32);
+      background: rgba(0, 12, 18, .92);
+    }
+    .compareLabel {
+      display: block;
+      font-size: 11px;
+      color: #bdeaf0;
+      letter-spacing: .08em;
+    }
+    .compareValue {
+      display: block;
+      margin-top: 3px;
+      font-size: 17px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .beforeColor { color: #79fff1; }
+    .afterColor { color: #ffd15c; }
+    .region {
+      position: absolute;
+      left: 24px;
+      top: 310px;
+      z-index: 6;
+      min-width: 160px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.34);
+      background: rgba(0, 12, 18, .88);
+      pointer-events: none;
+    }
+    .regionLabel {
+      display: block;
+      font-size: 12px;
+      color: #9fc6cc;
+    }
+    .regionName {
+      display: block;
+      margin-top: 3px;
+      color: #fff;
+      font-size: 23px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .controls {
+      position: absolute;
+      right: 16px;
+      bottom: 46px;
+      z-index: 8;
+      display: grid;
+      gap: 8px;
+    }
+    .controls button {
+      width: 46px;
+      height: 46px;
+      border: 1px solid rgba(126, 241, 255, .42);
+      background: rgba(0, 18, 26, .74);
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .controls button:hover { background: rgba(0, 212, 255, .2); }
+    .status {
+      position: absolute;
+      left: 24px;
+      bottom: 24px;
+      z-index: 7;
+      max-width: 72%;
+      color: #91b9c0;
+      font-size: 11px;
+      line-height: 1.35;
+      pointer-events: none;
+    }
+    .flash {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      background: rgba(255,255,255,.18);
+      opacity: 0;
+    }
+    .flash.on { animation: flash .55s ease; }
+    @keyframes stamp { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.04); } 18% { transform: scale(.99); } }
+    @keyframes flash { 0% { opacity: .82; } 100% { opacity: 0; } }
+    @media (max-height: 720px) {
+      .hud { inset-top: 20px; gap: 8px; }
+      .legend { bottom: 102px; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .metric { min-height: 60px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app" aria-label="東京湾の古代から現代までの海岸線開発マップ">
+    <canvas id="scene"></canvas>
+    <div class="scan"></div>
+    <div class="flash" id="flash"></div>
+    <section class="hud">
+      <div class="kicker">Tokyo Bay / Reclamation Layers</div>
+      <h1><span class="nowrap">東京湾の海岸線</span><br><span class="nowrap">古代→現代</span></h1>
+      <div class="impact" id="phase">人工海岸線だらけ</div>
+      <div class="stats" id="stats" aria-live="polite">
+        <div class="metric">
+          <span class="label">時代</span>
+          <span class="value" id="year">古代</span>
+        </div>
+        <div class="metric">
+          <span class="label">主役</span>
+          <span class="value" id="sea">埋立</span>
+        </div>
+      </div>
+    </section>
+    <section class="legend">
+      <div class="bar"></div>
+      <div class="caption" id="caption">青 = 古東京湾奥 GeoJSON、緑 = 関東の現在地形、黄 = 現代OSM海岸線。</div>
+    </section>
+    <section class="compare" id="compare">
+      <div class="compareItem">
+        <span class="compareLabel">BEFORE</span>
+        <span class="compareValue beforeColor">古代湾奥</span>
+      </div>
+      <div class="compareItem">
+        <span class="compareLabel">AFTER</span>
+        <span class="compareValue afterColor">現代埋立</span>
+      </div>
+    </section>
+    <section class="region" id="region">
+      <span class="regionLabel">ZOOM</span>
+      <span class="regionName" id="regionName">東京湾全体</span>
+    </section>
+    <div class="cta" id="cta">東京湾で一番すごい人工地形は？ コメントで予想</div>
+    <nav class="controls" aria-label="Controls">
+      <button id="pause" title="Pause">Ⅱ</button>
+      <button id="surge" title="Surge">≋</button>
+      <button id="reset" title="Reset">↺</button>
+    </nav>
+    <div class="status" id="status">Data: Natural Earth + OSM/Nominatim GeoJSON / 古東京湾奥は復元代理GeoJSON</div>
+  </main>
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const app = document.getElementById('app');
+    const yearEl = document.getElementById('year');
+    const seaEl = document.getElementById('sea');
+    const statsEl = document.getElementById('stats');
+    const phaseEl = document.getElementById('phase');
+    const captionEl = document.getElementById('caption');
+    const ctaEl = document.getElementById('cta');
+    const compareEl = document.getElementById('compare');
+    const regionNameEl = document.getElementById('regionName');
+    const flashEl = document.getElementById('flash');
+    const pauseBtn = document.getElementById('pause');
+    const statusEl = document.getElementById('status');
+
+    const state = {
+      paths: [],
+      landFeatures: [],
+      ancientFeatures: [],
+      bayFeatures: [],
+      modernFeatures: [],
+      particles: [],
+      viewBounds: null,
+      width: 0,
+      height: 0,
+      dpr: 1,
+      bounds: { minX: 0, minY: 0, maxX: 1, maxY: 1 },
+      center: { x: 0, y: 0 },
+      start: performance.now(),
+      last: performance.now(),
+      paused: false,
+      surge: 0,
+      ready: false
+    };
+
+    function resize() {
+      const rect = app.getBoundingClientRect();
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      state.width = Math.floor(rect.width);
+      state.height = Math.floor(rect.height);
+      canvas.width = Math.floor(state.width * state.dpr);
+      canvas.height = Math.floor(state.height * state.dpr);
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      seedParticles();
+    }
+
+    function flattenGeometry(geometry) {
+      if (!geometry) return [];
+      if (geometry.type === 'LineString') return [geometry.coordinates];
+      if (geometry.type === 'MultiLineString') return geometry.coordinates;
+      return [];
+    }
+
+    function preparePaths(geojson) {
+      const bbox = { minLon: 122, minLat: 20, maxLon: 154, maxLat: 46.5 };
+      const lines = geojson.features
+        .flatMap(feature => flattenGeometry(feature.geometry))
+        .map(line => line
+          .filter(([lon, lat]) => lon >= bbox.minLon && lon <= bbox.maxLon && lat >= bbox.minLat && lat <= bbox.maxLat)
+          .map(([lon, lat]) => ({ lon, lat })))
+        .filter(line => line.length > 1);
+
+      const paths = lines.map(points => {
+        const center = points.reduce((acc, p) => ({
+          lon: acc.lon + p.lon,
+          lat: acc.lat + p.lat
+        }), { lon: 0, lat: 0 });
+        return {
+          points,
+          center: {
+            lon: center.lon / points.length,
+            lat: center.lat / points.length
+          }
+        };
+      });
+
+      const bounds = paths.flatMap(path => path.points).reduce((acc, p) => ({
+        minLon: Math.min(acc.minLon, p.lon),
+        minLat: Math.min(acc.minLat, p.lat),
+        maxLon: Math.max(acc.maxLon, p.lon),
+        maxLat: Math.max(acc.maxLat, p.lat)
+      }), { minLon: Infinity, minLat: Infinity, maxLon: -Infinity, maxLat: -Infinity });
+
+      state.paths = paths;
+      state.bounds = bounds;
+      state.center = {
+        lon: (bounds.minLon + bounds.maxLon) / 2,
+        lat: (bounds.minLat + bounds.maxLat) / 2
+      };
+      state.ready = true;
+      statusEl.textContent = 'Data: Natural Earth + OSM/Nominatim GeoJSON / 古東京湾奥は復元代理GeoJSON';
+    }
+
+    const scenes = [
+      {
+        p: 0,
+        name: '関東と東京湾',
+        bounds: { minLon: 138.95, minLat: 34.95, maxLon: 140.65, maxLat: 36.25 },
+        phase: '東京湾1000年改造',
+        caption: '薄緑が関東の現在海岸線、青が古東京湾奥の復元代理GeoJSON。現代OSM輪郭はまだ出さない。'
+      },
+      {
+        p: 0.22,
+        name: '江戸前の海',
+        bounds: { minLon: 139.55, minLat: 35.48, maxLon: 139.96, maxLat: 35.78 },
+        phase: '古代→江戸',
+        caption: '青は古代湾奥の復元代理面。江戸の埋立だけを重ね、現代の人工海岸線は後半へ送る。'
+      },
+      {
+        p: 0.44,
+        name: '現代埋立地',
+        bounds: { minLon: 139.55, minLat: 35.44, maxLon: 140.03, maxLat: 35.75 },
+        phase: '羽田・お台場・豊洲',
+        caption: 'ここで初めて現代OSM輪郭と埋立地を同時に出す。位置関係は同じ現代データで合わせる。'
+      },
+      {
+        p: 0.66,
+        name: '海ほたる',
+        bounds: { minLon: 139.62, minLat: 35.33, maxLon: 140.08, maxLat: 35.64 },
+        phase: 'アクアライン出現',
+        caption: '東京湾を横切るアクアラインと海ほたるを点灯。人間が海の上に線を引いた。'
+      },
+      {
+        p: 0.84,
+        name: '関東と東京湾',
+        bounds: { minLon: 138.95, minLat: 34.95, maxLon: 140.65, maxLat: 36.25 },
+        phase: 'Before / After',
+        caption: '最後に関東全体へ戻す。青い古東京湾奥GeoJSON、橙の現代埋立地、黄色のOSM現代海岸線を重ねる。'
+      }
+    ];
+
+    const edoReclamation = [
+      { name: '江戸前島・日比谷入江', coords: [[139.74,35.66],[139.78,35.66],[139.79,35.69],[139.75,35.70],[139.72,35.68]] },
+      { name: '深川・佃', coords: [[139.77,35.65],[139.82,35.64],[139.83,35.67],[139.79,35.68]] }
+    ];
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function ease(t) {
+      return t * t * (3 - 2 * t);
+    }
+
+    function resolveBounds(bounds) {
+      return bounds || state.bounds;
+    }
+
+    function mixBounds(a, b, t) {
+      const from = resolveBounds(a);
+      const to = resolveBounds(b);
+      return {
+        minLon: lerp(from.minLon, to.minLon, t),
+        minLat: lerp(from.minLat, to.minLat, t),
+        maxLon: lerp(from.maxLon, to.maxLon, t),
+        maxLat: lerp(from.maxLat, to.maxLat, t)
+      };
+    }
+
+    function sceneAt(progress) {
+      let current = scenes[0];
+      let next = scenes[scenes.length - 1];
+      for (let i = 0; i < scenes.length; i++) {
+        if (progress >= scenes[i].p) current = scenes[i];
+        if (progress < scenes[i].p) {
+          next = scenes[i];
+          break;
+        }
+      }
+      if (next === current) next = current;
+      const span = Math.max(0.001, next.p - current.p);
+      const local = Math.min(1, Math.max(0, (progress - current.p) / span));
+      const transition = local > 0.72 ? ease((local - 0.72) / 0.28) : 0;
+      return {
+        ...current,
+        viewBounds: mixBounds(current.bounds, next.bounds, transition)
+      };
+    }
+
+    function project(point, viewBounds) {
+      const b = viewBounds;
+      const padX = state.width * 0.09;
+      const padTop = state.height * 0.22;
+      const padBottom = state.height * 0.14;
+      const viewW = state.width - padX * 2;
+      const viewH = state.height - padTop - padBottom;
+      const spanLon = b.maxLon - b.minLon;
+      const spanLat = b.maxLat - b.minLat;
+      const scale = Math.min(viewW / spanLon, viewH / spanLat);
+      const mapW = spanLon * scale;
+      const mapH = spanLat * scale;
+      const ox = (state.width - mapW) / 2;
+      const oy = padTop + (viewH - mapH) / 2;
+      return {
+        x: ox + (point.lon - b.minLon) * scale,
+        y: oy + (b.maxLat - point.lat) * scale,
+        scale
+      };
+    }
+
+    function prepareModernFeatures(geojson) {
+      state.modernFeatures = geojson.features || [];
+    }
+
+    function prepareLandFeatures(geojson) {
+      state.landFeatures = geojson.features || [];
+    }
+
+    function prepareBayFeatures(geojson) {
+      state.bayFeatures = geojson.features || [];
+    }
+
+    function prepareAncientFeatures(geojson) {
+      state.ancientFeatures = geojson.features || [];
+    }
+
+    function collectGeometryPoints(geometry) {
+      if (!geometry) return [];
+      if (geometry.type === 'Point') return [geometry.coordinates];
+      if (geometry.type === 'LineString') return geometry.coordinates;
+      if (geometry.type === 'MultiLineString') return geometry.coordinates.flat();
+      if (geometry.type === 'Polygon') return geometry.coordinates.flat();
+      if (geometry.type === 'MultiPolygon') return geometry.coordinates.flat(2);
+      return [];
+    }
+
+    function geometryCenter(geometry) {
+      const points = collectGeometryPoints(geometry);
+      if (!points.length) return { lon: 139.8, lat: 35.55 };
+      const sum = points.reduce((acc, [lon, lat]) => ({ lon: acc.lon + lon, lat: acc.lat + lat }), { lon: 0, lat: 0 });
+      return { lon: sum.lon / points.length, lat: sum.lat / points.length };
+    }
+
+    function projectOffset(point, center, viewBounds, offsetPx) {
+      const q = project(point, viewBounds);
+      if (!offsetPx) return q;
+      const c = project(center, viewBounds);
+      const dx = q.x - c.x;
+      const dy = q.y - c.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      return {
+        x: q.x + (dx / dist) * offsetPx,
+        y: q.y + (dy / dist) * offsetPx,
+        scale: q.scale
+      };
+    }
+
+    function seedParticles() {
+      state.particles = Array.from({ length: 90 }, (_, i) => ({
+        x: Math.random() * state.width,
+        y: Math.random() * state.height,
+        r: 0.45 + Math.random() * 1.2,
+        speed: 0.25 + Math.random() * 0.9,
+        phase: Math.random() * Math.PI * 2,
+        hue: i % 4 === 0 ? 154 : 191
+      }));
+    }
+
+    function drawBackground() {
+      ctx.fillStyle = '#000407';
+      ctx.fillRect(0, 0, state.width, state.height);
+    }
+
+    function drawParticles(time) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      for (const p of state.particles) {
+        p.x += p.speed * (1.2 + state.surge * 3);
+        p.y += Math.sin(time * .001 + p.phase) * .18;
+        if (p.x > state.width + 20) p.x = -20;
+        if (p.y > state.height) p.y = state.height * .18;
+        if (p.y < state.height * .12) p.y = state.height * .75;
+        const a = .08 + Math.sin(time * .003 + p.phase) * .03 + state.surge * .12;
+        ctx.fillStyle = `hsla(${p.hue}, 100%, 68%, ${a})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (1 + state.surge), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function tracePath(path, viewBounds, offsetPx) {
+      path.points.forEach((p, i) => {
+        const q = projectOffset(p, path.center, viewBounds, offsetPx);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.closePath();
+    }
+
+    function fillPaths(style, viewBounds, offsetPx = 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = style.color;
+      ctx.globalAlpha = style.alpha;
+      for (const path of state.paths) {
+        ctx.beginPath();
+        tracePath(path, viewBounds, offsetPx);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function strokePaths(style, viewBounds, offsetPx = 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = style.color;
+      ctx.lineWidth = style.width;
+      ctx.globalAlpha = style.alpha;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      for (const path of state.paths) {
+        ctx.beginPath();
+        tracePath(path, viewBounds, offsetPx);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawKantoReference(viewBounds) {
+      for (const feature of state.landFeatures) {
+        drawGeoJsonFeature(feature, viewBounds, { fill: '#0f2422', stroke: '#6ca9a1', width: .8, alpha: .48 });
+      }
+
+      ctx.save();
+      ctx.globalAlpha = .62;
+      ctx.strokeStyle = '#8fc7bc';
+      ctx.lineWidth = 1.05;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const path of state.paths) {
+        ctx.beginPath();
+        path.points.forEach((p, i) => {
+          const q = project(p, viewBounds);
+          if (i === 0) ctx.moveTo(q.x, q.y);
+          else ctx.lineTo(q.x, q.y);
+        });
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawGeoPolygon(coords, viewBounds, style) {
+      ctx.save();
+      ctx.globalAlpha = style.alpha ?? 1;
+      ctx.fillStyle = style.fill || 'transparent';
+      ctx.strokeStyle = style.stroke || 'transparent';
+      ctx.lineWidth = style.width || 1;
+      ctx.beginPath();
+      coords.forEach(([lon, lat], i) => {
+        const q = project({ lon, lat }, viewBounds);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.closePath();
+      if (style.fill) ctx.fill();
+      if (style.stroke) ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGeoJsonPolygon(rings, viewBounds, style) {
+      ctx.save();
+      ctx.globalAlpha = style.alpha ?? 1;
+      ctx.fillStyle = style.fill || 'transparent';
+      ctx.strokeStyle = style.stroke || 'transparent';
+      ctx.lineWidth = style.width || 1;
+      ctx.beginPath();
+      for (const ring of rings) {
+        ring.forEach(([lon, lat], i) => {
+          const q = project({ lon, lat }, viewBounds);
+          if (i === 0) ctx.moveTo(q.x, q.y);
+          else ctx.lineTo(q.x, q.y);
+        });
+        ctx.closePath();
+      }
+      if (style.fill) ctx.fill('evenodd');
+      if (style.stroke) ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGeoJsonFeature(feature, viewBounds, style) {
+      const geometry = feature.geometry;
+      if (!geometry) return;
+      if (geometry.type === 'Polygon') {
+        drawGeoJsonPolygon(geometry.coordinates, viewBounds, style);
+      } else if (geometry.type === 'MultiPolygon') {
+        for (const polygon of geometry.coordinates) drawGeoJsonPolygon(polygon, viewBounds, style);
+      } else if (geometry.type === 'LineString') {
+        drawGeoLine(geometry.coordinates.map(([lon, lat]) => ({ lon, lat })), viewBounds, {
+          color: style.stroke || style.color,
+          width: style.width || 1,
+          alpha: style.alpha ?? 1,
+          dash: style.dash
+        });
+      } else if (geometry.type === 'MultiLineString') {
+        for (const line of geometry.coordinates) {
+          drawGeoLine(line.map(([lon, lat]) => ({ lon, lat })), viewBounds, {
+            color: style.stroke || style.color,
+            width: style.width || 1,
+            alpha: style.alpha ?? 1,
+            dash: style.dash
+          });
+        }
+      } else if (geometry.type === 'Point') {
+        const [lon, lat] = geometry.coordinates;
+        drawGeoPoint({ lon, lat }, viewBounds, {
+          fill: style.fill || style.stroke || '#fff',
+          stroke: style.stroke,
+          width: style.width,
+          radius: style.radius || 4,
+          alpha: style.alpha
+        });
+      }
+    }
+
+    function drawGeoLine(points, viewBounds, style) {
+      ctx.save();
+      ctx.globalAlpha = style.alpha ?? 1;
+      ctx.strokeStyle = style.color;
+      ctx.lineWidth = style.width;
+      ctx.setLineDash(style.dash || []);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const q = project(p, viewBounds);
+        if (i === 0) ctx.moveTo(q.x, q.y);
+        else ctx.lineTo(q.x, q.y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGeoPoint(point, viewBounds, style) {
+      const q = project(point, viewBounds);
+      ctx.save();
+      ctx.globalAlpha = style.alpha ?? 1;
+      ctx.fillStyle = style.fill;
+      ctx.strokeStyle = style.stroke || style.fill;
+      ctx.lineWidth = style.width || 1;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, style.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGeoLabel(text, point, viewBounds, alpha = 1) {
+      const q = project(point, viewBounds);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '700 13px Inter, system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(0, 8, 11, .78)';
+      const metrics = ctx.measureText(text);
+      ctx.fillRect(q.x + 8, q.y - 18, metrics.width + 12, 22);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, q.x + 14, q.y - 3);
+      ctx.restore();
+    }
+
+    function drawDifferenceBand(progress, scene) {
+      if (!state.ready) return;
+      const view = scene.viewBounds;
+      drawKantoReference(view);
+
+      const ancientAlpha = progress < .10 ? ease(progress / .10) : 1;
+      for (const feature of state.ancientFeatures) {
+        drawGeoJsonFeature(feature, view, { fill: '#163d4a', stroke: '#5bbdd2', width: 1.35, alpha: .62 * ancientAlpha });
+      }
+
+      const edoAlpha = progress > .18 ? Math.min(1, (progress - .18) / .12) : 0;
+      for (const poly of edoReclamation) {
+        drawGeoPolygon(poly.coords, view, { fill: '#7e5b2d', stroke: '#d2a85a', width: 1.3, alpha: .78 * edoAlpha });
+      }
+
+      const modernAlpha = progress > .36 ? Math.min(1, (progress - .36) / .12) : 0;
+      for (const feature of state.modernFeatures.filter(feature => feature.properties?.layer === 'modern-reclamation')) {
+        drawGeoJsonFeature(feature, view, { fill: '#9a5428', stroke: '#ff9f45', width: 1.4, alpha: .88 * modernAlpha });
+      }
+
+      const bayLineAlpha = progress > .36 ? Math.min(1, (progress - .36) / .12) : 0;
+      for (const feature of state.bayFeatures) {
+        drawGeoJsonFeature(feature, view, { stroke: '#ffd15c', width: 1.7, alpha: bayLineAlpha });
+      }
+
+      const aquaAlpha = progress > .58 ? Math.min(1, (progress - .58) / .12) : 0;
+      for (const feature of state.modernFeatures.filter(feature => feature.properties?.layer === 'aqualine')) {
+        drawGeoJsonFeature(feature, view, { stroke: '#f2fbff', width: 2.2, alpha: aquaAlpha, dash: [7, 5] });
+      }
+      for (const feature of state.modernFeatures.filter(feature => feature.properties?.layer === 'umihotaru')) {
+        drawGeoJsonFeature(feature, view, { fill: '#ffcf5a', stroke: '#ffffff', width: 1.2, alpha: .86 * aquaAlpha });
+      }
+
+      const labelAlpha = progress > .42 ? Math.min(1, (progress - .42) / .12) : 0;
+      if (labelAlpha > 0) {
+        for (const feature of state.modernFeatures.filter(feature => feature.properties?.layer === 'modern-reclamation')) {
+          const label = feature.properties?.label || feature.properties?.osm_name || '埋立地';
+          if (!['羽田空港', 'お台場', '豊洲', '有明', '東京ディズニーランド'].includes(label)) continue;
+          drawGeoLabel(label.replace('東京ディズニーランド', 'TDR'), geometryCenter(feature.geometry), view, labelAlpha);
+        }
+      }
+      if (aquaAlpha > 0) {
+        const umihotaru = state.modernFeatures.find(feature => feature.properties?.layer === 'umihotaru');
+        if (umihotaru) drawGeoLabel('海ほたる', geometryCenter(umihotaru.geometry), view, aquaAlpha);
+      }
+    }
+
+    function updateHud(scene, progress) {
+      if (progress < .22) yearEl.textContent = '古代';
+      else if (progress < .44) yearEl.textContent = '江戸';
+      else yearEl.textContent = '現代';
+      seaEl.textContent = progress > .58 ? '海ほたる' : '埋立';
+      phaseEl.textContent = scene.phase;
+      captionEl.textContent = scene.caption;
+      regionNameEl.textContent = scene.name;
+      compareEl.classList.toggle('show', progress > .84);
+      statsEl.classList.toggle('compareHide', progress > .84);
+      ctaEl.classList.toggle('show', progress > .88);
+    }
+
+    function render(now) {
+      if (!state.paused) state.last = now;
+      const elapsed = state.paused ? state.last - state.start : now - state.start;
+      const loop = 18000;
+      const progress = ((elapsed % loop) / loop);
+      const scene = sceneAt(progress);
+      state.surge = Math.max(0, state.surge - .018);
+
+      drawBackground();
+      drawParticles(now);
+      drawDifferenceBand(progress, scene);
+      updateHud(scene, progress);
+      requestAnimationFrame(render);
+    }
+
+    function triggerSurge() {
+      state.surge = 1;
+      flashEl.classList.remove('on');
+      void flashEl.offsetWidth;
+      flashEl.classList.add('on');
+    }
+
+    async function init() {
+      resize();
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, state.width, state.height);
+      try {
+        const [coastResponse, landResponse, ancientResponse, bayResponse, modernResponse] = await Promise.all([
+          fetch('assets/japan_coastline_50m.geojson?v=japan-admin-20260531', { cache: 'no-store' }),
+          fetch('assets/japan_land_50m.geojson?v=20260531-kanto', { cache: 'no-store' }),
+          fetch('assets/tokyo_bay_ancient_proxy.geojson?v=20260531-kanto', { cache: 'no-store' }),
+          fetch('assets/tokyo_bay_water_osm.geojson?v=20260531', { cache: 'no-store' }),
+          fetch('assets/tokyo_bay_modern_osm.geojson?v=20260531', { cache: 'no-store' })
+        ]);
+        if (!coastResponse.ok) throw new Error(`Coast GeoJSON ${coastResponse.status}`);
+        if (!landResponse.ok) throw new Error(`Land GeoJSON ${landResponse.status}`);
+        if (!ancientResponse.ok) throw new Error(`Ancient GeoJSON ${ancientResponse.status}`);
+        if (!bayResponse.ok) throw new Error(`Bay GeoJSON ${bayResponse.status}`);
+        if (!modernResponse.ok) throw new Error(`Modern GeoJSON ${modernResponse.status}`);
+        preparePaths(await coastResponse.json());
+        prepareLandFeatures(await landResponse.json());
+        prepareAncientFeatures(await ancientResponse.json());
+        prepareBayFeatures(await bayResponse.json());
+        prepareModernFeatures(await modernResponse.json());
+      } catch (error) {
+        statusEl.textContent = `海岸線データを読み込めません: ${error.message}`;
+      }
+      requestAnimationFrame(render);
+    }
+
+    pauseBtn.addEventListener('click', () => {
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? '▶' : 'Ⅱ';
+      if (!state.paused) {
+        state.start = performance.now() - (state.last - state.start);
+      }
+    });
+    document.getElementById('surge').addEventListener('click', triggerSurge);
+    document.getElementById('reset').addEventListener('click', () => {
+      state.start = performance.now();
+      triggerSurge();
+    });
+    app.addEventListener('pointerdown', event => {
+      if (event.target.closest('button')) return;
+      triggerSurge();
+    });
+    window.addEventListener('resize', resize);
+    init();
+  </script>
+</body>
+</html>
